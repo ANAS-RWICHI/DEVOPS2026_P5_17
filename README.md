@@ -152,19 +152,21 @@ Le fichier n'est jamais commité dans Git : il est suivi par DVC
 compétition Kaggle, soumises au règlement de la compétition ; elles ne sont
 pas redistribuées publiquement par ce dépôt.
 
-Première mise en place (une seule fois, par un membre du groupe) :
+Le remote `origin` est un bucket privé Backblaze B2. Obtenir une clé de
+lecture limitée au bucket, puis définir `AWS_ACCESS_KEY_ID` (ID de la clé)
+et `AWS_SECRET_ACCESS_KEY` (clé d’application) dans l’environnement local.
+Depuis un clone, après installation des dépendances, récupérer le fichier avec :
 
-1. accepter le règlement de la compétition sur Kaggle et télécharger `train.csv` ;
-2. le placer dans `data/raw/train.csv` ;
-3. `dvc add data/raw/train.csv` puis `git add data/raw/train.csv.dvc data/raw/.gitignore` ;
-4. `dvc remote add -d origin <url>` puis `dvc push`.
+```bash
+dvc pull data/raw/train.csv.dvc
+```
 
-Ensuite, tout le monde (et la CI) récupère le fichier avec `dvc pull`.
+Le mainteneur du jeu de données utilise une clé de lecture et d’écriture pour
+`dvc push data/raw/train.csv.dvc`. GitHub Actions utilise les secrets
+`B2_KEY_ID` et `B2_APPLICATION_KEY` avec une clé distincte de lecture seule.
 
 Pour essayer le pipeline sans le fichier Kaggle, `python -m src.data.sample`
 crée un fichier synthétique de même format (à ne pas versionner).
-
-Remote DVC : **à configurer** (voir « Reste à faire »).
 
 ## Limites connues
 
@@ -181,7 +183,7 @@ Remote DVC : **à configurer** (voir « Reste à faire »).
 
 - [x] Télécharger `train.csv` depuis Kaggle et `dvc add`.
 - [x] Relancer `dvc repro` sur les vraies données (RMSE 7,72 contre 12,05 pour le modèle naïf) et recaler le seuil `promote.max_rmse` à 10.
-- [ ] Configurer le remote DVC (DagsHub, privé) et `dvc push` (voir « Données »).
+- [x] Configurer le remote DVC (Backblaze B2, privé) et `dvc push` (voir « Données »).
 - [ ] Comparer plusieurs modèles et documenter les exécutions MLflow.
 - [ ] Supervision : Prometheus + Grafana dans Compose, seuils et alertes.
 - [ ] Rapport (10 à 15 pages) et diapositives (8 à 12).

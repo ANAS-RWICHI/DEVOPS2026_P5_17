@@ -38,6 +38,9 @@ jobs:
       - run: pip install -r requirements-dev.txt -c constraints.txt
 
       - name: Fetch the raw data from the DVC remote
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
         run: dvc pull data/raw/train.csv.dvc
 
       - name: Reproduce the pipeline
