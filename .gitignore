@@ -6,9 +6,10 @@ __pycache__/
 .ruff_cache/
 
 # Data and models are tracked by DVC, never by Git
-/data/*
+# Keep the parent directories visible to DVC's Git ignore checks.
+/data/?*
 !/data/raw/
-/data/raw/*
+/data/raw/?*
 !/data/raw/*.dvc
 !/data/raw/.gitignore
 /models/

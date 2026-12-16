@@ -38,6 +38,9 @@ jobs:
       - run: pip install -r requirements-dev.txt -c constraints.txt
 
       - name: Fetch the raw data from the DVC remote
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
         run: dvc pull data/raw/train.csv.dvc
 
       - name: Reproduce the pipeline
@@ -52,13 +55,27 @@ jobs:
           echo "### Change against main" >> report.md
           dvc metrics diff origin/main --md >> report.md
 
+      - name: Upload the model report and plot
+        id: model-report
+        uses: actions/upload-artifact@v7
+        with:
+          name: model-report-${{ github.run_attempt }}
+          path: |
+            report.md
+            metrics/pred_vs_actual.png
+          if-no-files-found: error
+
       - uses: iterative/setup-cml@v2
         if: github.event_name == 'pull_request'
       - name: Post the report on the pull request
         if: github.event_name == 'pull_request'
         env:
           REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cml comment create report.md
+          REPORT_URL: ${{ steps.model-report.outputs.artifact-url }}
+        run: |
+          sed '/^!\[predicted vs actual\]/d' report.md > cml-comment.md
+          printf '\n[Download the report and forecast plot](%s)\n' "$REPORT_URL" >> cml-comment.md
+          cml comment create --publish=false cml-comment.md
 
   docker:
     name: Docker build
