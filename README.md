@@ -9,36 +9,33 @@ Projet de fin de module DevOps et MLOps — ENSET, 2026-2027.
 
 ## Relancer le projet
 
-Prérequis : Git et Docker (avec Docker Compose). Rien d'autre.
+Prérequis : Git, Docker avec Docker Compose et une clé Backblaze B2
+en lecture seule, limitée au bucket du projet.
+
+Cloner le dépôt :
 
 ```bash
-git clone <URL-DU-DEPOT> && cd <DEPOT>
+git clone https://github.com/ANAS-RWICHI/DEVOPS2026_P5_17.git
+cd DEVOPS2026_P5_17
+```
+
+Copier `.env.example` vers `.env` à la racine du dépôt. Dans `.env`,
+renseigner `AWS_ACCESS_KEY_ID` avec le `keyID` Backblaze et
+`AWS_SECRET_ACCESS_KEY` avec l’`applicationKey`. Le fichier `.env` est
+ignoré par Git.
+
+Pour vérifier le téléchargement depuis un clone propre, avant le démarrage
+de la stack :
+
+```bash
+docker compose run --rm --no-deps --build pipeline dvc pull data/raw/train.csv.dvc
+```
+
+Le fichier téléchargé doit apparaître dans `data/raw/train.csv`. Pour
+démarrer les services :
+
+```bash
 docker compose up --build
-```
-
-Cette commande unique :
-
-1. construit l'image ;
-2. démarre le serveur MLflow (suivi + registre) ;
-3. récupère les données brutes depuis le remote DVC (`dvc pull`), puis exécute tout le pipeline (`dvc repro`) ;
-4. démarre l'API avec le modèle qui porte l'alias `production`.
-
-| Service | Adresse |
-|---|---|
-| MLflow (expériences, registre) | http://localhost:5000 |
-| API — documentation interactive | http://localhost:8000/docs |
-| API — métriques Prometheus | http://localhost:8000/metrics |
-
-Exemple d'appel :
-
-```bash
-curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d '{"store":1,"item":3,"date":"2018-01-15","history":[30,28,35,31,29,40,44,30,27,33,32,30,41,45,31,29,34,30,28,42,46,32,30,35,31,29,43,47]}'
-```
-
-Tout arrêter et repartir de zéro (efface aussi le registre MLflow) :
-
-```bash
-docker compose down -v
 ```
 
 ## Architecture
@@ -122,7 +119,9 @@ Lancer une expérience : modifier `params.yaml`, puis `dvc repro` ; seules les
 
 ## Variables d'environnement
 
-Aucune n'est obligatoire et le projet n'utilise aucun secret. Voir `.env.example`.
+Les deux variables Backblaze sont nécessaires lorsque le pipeline doit récupérer
+le fichier `train.csv` depuis le remote DVC. Docker Compose les transmet au
+service `pipeline`.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
@@ -130,6 +129,8 @@ Aucune n'est obligatoire et le projet n'utilise aucun secret. Voir `.env.example
 | `MODEL_NAME` | `demand-forecast` | Nom du modèle dans le registre |
 | `MLFLOW_PORT` | `5000` | Port publié du serveur MLflow |
 | `API_PORT` | `8000` | Port publié de l'API |
+| `AWS_ACCESS_KEY_ID` | — | `keyID` de la clé Backblaze B2 en lecture seule |
+| `AWS_SECRET_ACCESS_KEY` | — | `applicationKey` de cette même clé Backblaze B2 |
 
 ## Intégration continue
 
