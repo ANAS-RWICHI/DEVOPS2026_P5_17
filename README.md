@@ -129,6 +129,7 @@ service `pipeline`.
 | `MODEL_NAME` | `demand-forecast` | Nom du modèle dans le registre |
 | `MLFLOW_PORT` | `5000` | Port publié du serveur MLflow |
 | `API_PORT` | `8000` | Port publié de l'API |
+| `PROMETHEUS_PORT` | `9090` | Port local de Prometheus |
 | `AWS_ACCESS_KEY_ID` | — | `keyID` de la clé Backblaze B2 en lecture seule |
 | `AWS_SECRET_ACCESS_KEY` | — | `applicationKey` de cette même clé Backblaze B2 |
 
@@ -169,6 +170,25 @@ Le mainteneur du jeu de données utilise une clé de lecture et d’écriture po
 Pour essayer le pipeline sans le fichier Kaggle, `python -m src.data.sample`
 crée un fichier synthétique de même format (à ne pas versionner).
 
+## Supervision de l'API
+
+Avec Docker Compose, ouvrir Prometheus sur http://localhost:9090. La page
+`/targets` indique si la collecte de `api:8000/metrics` fonctionne. Envoyer
+quelques prédictions pour alimenter les séries, puis tester ces requêtes :
+
+| Indicateur | PromQL |
+|---|---|
+| Requêtes de prédiction par seconde | `sum(rate(api_requests_total{job="demand-api",path="/predict"}[5m]))` |
+| Erreurs HTTP 5xx de prédiction par seconde | `sum(rate(api_requests_total{job="demand-api",path="/predict",status=~"5.."}[5m]))` |
+| Latence de prédiction p95 en secondes | `histogram_quantile(0.95, sum by (le) (rate(api_request_duration_seconds_bucket{job="demand-api",path="/predict"}[5m])))` |
+| Modèle chargé | `model_loaded{job="demand-api"}` |
+
+L'alerte `DemandApiUnavailable` se déclenche lorsque la collecte échoue
+pendant une minute. Pour la démonstration, arrêter `api` avec
+`docker compose stop api`, consulter `/alerts`, puis relancer le service avec
+`docker compose start api`. Les tests de règles exécutés en CI vérifient le
+délai avant déclenchement et le retour à la normale.
+
 ## Limites connues
 
 - Sans accès au remote DVC, le pipeline ne peut pas démarrer (les données Kaggle ne sont pas dans Git).
@@ -177,7 +197,7 @@ crée un fichier synthétique de même format (à ne pas versionner).
   l'historique récent des ventes (pas de base de données côté service).
 - Les identifiants magasin et produit sont traités comme des nombres.
 - L'API charge le modèle au démarrage : après une promotion, appeler `POST /reload`.
-- Pas encore de Prometheus/Grafana ni d'alertes : seul l'endpoint `/metrics` existe.
+- Les alertes sont visibles dans Prometheus. L'envoi de notifications et le tableau de bord Grafana restent à intégrer.
 - Image unique de 1,4 Go (MLflow, DVC et scikit-learn dans la même image).
 
 ## Reste à faire
@@ -186,5 +206,6 @@ crée un fichier synthétique de même format (à ne pas versionner).
 - [x] Relancer `dvc repro` sur les vraies données (RMSE 7,72 contre 12,05 pour le modèle naïf) et recaler le seuil `promote.max_rmse` à 10.
 - [x] Configurer le remote DVC (Backblaze B2, privé) et `dvc push` (voir « Données »).
 - [ ] Comparer plusieurs modèles et documenter les exécutions MLflow.
-- [ ] Supervision : Prometheus + Grafana dans Compose, seuils et alertes.
+- [x] Supervision : collecte Prometheus et alerte de disponibilité testée en CI.
+- [ ] Tableau de bord Grafana et notifications.
 - [ ] Rapport (10 à 15 pages) et diapositives (8 à 12).

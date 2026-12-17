@@ -84,3 +84,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t demand-forecast:ci .
+      - name: Validate Prometheus configuration and alert
+        run: |
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" -w /etc/prometheus \
+            prom/prometheus:v3.5.0 check config prometheus.yml
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" -w /etc/prometheus \
+            prom/prometheus:v3.5.0 test rules alerts.test.yml

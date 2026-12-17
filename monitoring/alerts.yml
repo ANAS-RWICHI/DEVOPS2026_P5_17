@@ -1,0 +1,10 @@
+groups:
+  - name: demand-api
+    rules:
+      - alert: DemandApiUnavailable
+        expr: up{job="demand-api"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Demand API metrics endpoint is unreachable
