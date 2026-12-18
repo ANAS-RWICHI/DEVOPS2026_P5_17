@@ -7,36 +7,84 @@ intégration continue (GitHub Actions + CML).
 
 Projet de fin de module DevOps et MLOps — ENSET, 2026-2027.
 
-## Relancer le projet
+## Démarrer depuis un clone neuf
 
-Prérequis : Git, Docker avec Docker Compose et une clé Backblaze B2
-en lecture seule, limitée au bucket du projet.
+Prérequis : Git, Docker avec Docker Compose et une clé Backblaze B2 en lecture
+seule, limitée au bucket du projet. Démarrer Docker avant de lancer les commandes.
 
-Cloner le dépôt :
+### 1. Cloner le dépôt et configurer l'accès aux données
 
 ```bash
 git clone https://github.com/ANAS-RWICHI/DEVOPS2026_P5_17.git
 cd DEVOPS2026_P5_17
 ```
 
-Copier `.env.example` vers `.env` à la racine du dépôt. Dans `.env`,
-renseigner `AWS_ACCESS_KEY_ID` avec le `keyID` Backblaze et
-`AWS_SECRET_ACCESS_KEY` avec l’`applicationKey`. Le fichier `.env` est
-ignoré par Git.
+Sous PowerShell :
 
-Pour vérifier le téléchargement depuis un clone propre, avant le démarrage
-de la stack :
+```powershell
+Copy-Item .env.example .env
+```
+
+Sous Linux ou macOS :
+
+```bash
+cp .env.example .env
+```
+
+Dans `.env`, renseigner `AWS_ACCESS_KEY_ID` avec le `keyID` Backblaze et
+`AWS_SECRET_ACCESS_KEY` avec l’`applicationKey` de la même clé. Git ignore `.env`.
+
+### 2. Lancer les services
+
+```bash
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps -a
+docker compose logs pipeline
+```
+
+Au premier lancement, `pipeline` télécharge `data/raw/train.csv` via DVC et
+exécute la préparation, l'entraînement, l'évaluation et la promotion dans
+MLflow. Le build et l'entraînement peuvent prendre plusieurs minutes. Le
+conteneur `pipeline` doit terminer avec `Exited (0)` et le service `api` doit
+devenir `healthy`. Si le pipeline échoue, consulter ses logs avant de relancer.
+
+Pour isoler le téléchargement depuis un clone neuf, lancer cette commande
+après avoir renseigné `.env` et avant le démarrage complet :
 
 ```bash
 docker compose run --rm --no-deps --build pipeline dvc pull data/raw/train.csv.dvc
 ```
 
-Le fichier téléchargé doit apparaître dans `data/raw/train.csv`. Pour
-démarrer les services :
+### 3. Vérifier l'API et la supervision
+
+| Service | Adresse par défaut |
+|---|---|
+| MLflow | http://localhost:5000 |
+| API et formulaire `/predict` | http://localhost:8000/docs |
+| État de l'API et modèle chargé | http://localhost:8000/ready |
+| Prometheus et état de la collecte | http://localhost:9090/targets |
+
+Dans Swagger (`/docs`), ouvrir `POST /predict`, cliquer sur **Try it out**
+et exécuter la requête d'exemple. La réponse doit inclure `prediction` et
+`model_source`. Sous PowerShell, le script suivant vérifie les deux endpoints
+et le chargement du modèle MLflow `@production` :
+
+```powershell
+.\scripts\smoke_api.ps1
+```
+
+Attendre `PASS /ready` et `PASS /predict`. Si `API_PORT` a été modifié,
+passer l'URL correspondante avec `-BaseUrl`.
+
+### 4. Arrêter les services
 
 ```bash
-docker compose up --build
+docker compose down
 ```
+
+Les volumes nommés conservent le registre MLflow et les métriques Prometheus
+entre deux démarrages.
 
 ## Architecture
 
