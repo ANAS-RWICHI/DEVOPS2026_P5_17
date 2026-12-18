@@ -30,7 +30,6 @@ def test_reload_serves_previous_model_after_rollback(tmp_path, monkeypatch):
     payload = {"store": 1, "item": 3, "date": "2018-01-15", "history": [30] * 28}
     source = f"models:/{model_name}@production"
 
-    previous_uri = mlflow.get_tracking_uri()
     try:
         with TestClient(api.app) as http:
             before = http.post("/predict", json=payload)
